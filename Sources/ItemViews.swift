@@ -67,12 +67,48 @@ struct ItemView: View {
 struct SuckedInIcon: View {
     let url: URL
     let start: CGSize
+    var asCookie = false
     @State private var progress: CGFloat = 0
 
     var body: some View {
-        Thumbnail(url: url, size: 40)
-            .modifier(SpiralEffect(progress: progress, start: start))
-            .onAppear { withAnimation(.easeIn(duration: NotchState.absorbDuration)) { progress = 1 } }
+        Group {
+            if asCookie {
+                ZStack {
+                    Thumbnail(url: url, size: 40).opacity(1 - progress)
+                    CookieView(size: 40).opacity(progress)
+                }
+                .modifier(DunkEffect(progress: progress, start: start))
+            } else {
+                Thumbnail(url: url, size: 40)
+                    .modifier(SpiralEffect(progress: progress, start: start))
+            }
+        }
+        .onAppear { withAnimation(.easeIn(duration: NotchState.absorbDuration)) { progress = 1 } }
+    }
+}
+
+/// Arcs a view over the glass rim and down into the milk while it spins and shrinks.
+struct DunkEffect: GeometryEffect {
+    var progress: CGFloat
+    let start: CGSize
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let p = progress, q = 1 - progress
+        let end = CGPoint(x: 0, y: -12)
+        let control = CGPoint(x: start.width * 0.5, y: min(start.height, end.y) - 40)
+        let x = q * q * start.width + 2 * q * p * control.x + p * p * end.x
+        let y = q * q * start.height + 2 * q * p * control.y + p * p * end.y
+        let scale = max(0.001, 1 - 0.7 * p)
+        let transform = CGAffineTransform(translationX: x + size.width / 2, y: y + size.height / 2)
+            .rotated(by: p * .pi * 1.5)
+            .scaledBy(x: scale, y: scale)
+            .translatedBy(x: -size.width / 2, y: -size.height / 2)
+        return ProjectionTransform(transform)
     }
 }
 

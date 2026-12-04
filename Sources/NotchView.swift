@@ -3,6 +3,7 @@ import SwiftUI
 struct NotchView: View {
     @ObservedObject var state: NotchState
     @ObservedObject var shelf: Shelf
+    @ObservedObject private var santa = SantaMode.shared
 
     var body: some View {
         let size = state.size
@@ -10,10 +11,15 @@ struct NotchView: View {
             Group {
                 NotchShape(radius: cornerRadius)
                     .fill(.black)
-                    .shadow(color: Palette.ember.opacity(glowOpacity), radius: glowRadius)
-                    .shadow(color: Palette.flare.opacity(glowOpacity * 0.6), radius: state.showsVortex ? 32 : glowRadius * 0.5)
+                    .shadow(color: Palette.ember.opacity(glowOpacity * glowScale), radius: glowRadius)
+                    .shadow(color: Palette.flare.opacity(glowOpacity * glowScale * 0.6), radius: state.showsVortex ? 32 : glowRadius * 0.5)
                 if state.isOpen || state.dragProximity != nil {
-                    EnergyRim(radius: cornerRadius, intensity: state.showsVortex ? 1 : max(0.35, state.dragProximity ?? 0))
+                    let intensity = state.showsVortex ? 1 : max(0.35, state.dragProximity ?? 0)
+                    if santa.isActive {
+                        LightString(radius: cornerRadius, intensity: intensity)
+                    } else {
+                        EnergyRim(radius: cornerRadius, intensity: intensity)
+                    }
                 }
             }
             .scaleEffect(state.isOpen ? 1 : 1 + 0.08 * (state.dragProximity ?? 0), anchor: .top)
@@ -51,6 +57,9 @@ struct NotchView: View {
         if let proximity = state.dragProximity { return 0.55 + 0.45 * proximity }
         return state.isOpen ? 0.45 : 0
     }
+
+    /// The light string brings its own glow, so the notch shadow is toned down in Santa mode.
+    private var glowScale: Double { santa.isActive ? 0.35 : 1 }
 
     private var glowRadius: CGFloat {
         if let proximity = state.dragProximity { return 8 + 26 * proximity }
@@ -137,7 +146,14 @@ struct NotchView: View {
             .transition(.opacity.combined(with: .scale(scale: 0.85, anchor: .top)))
         } else if !shelf.items.isEmpty {
             HStack {
-                BlackHoleView(diameter: 18, intensity: 0.5).frame(width: NotchState.wing)
+                Group {
+                    if santa.isActive {
+                        SantaView(pose: .head, height: 26)
+                    } else {
+                        BlackHoleView(diameter: 18, intensity: 0.5)
+                    }
+                }
+                .frame(width: NotchState.wing)
                 Spacer()
                 Text("\(shelf.items.count)")
                     .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -154,34 +170,62 @@ struct NotchView: View {
     private func body(for state: NotchState) -> some View {
         if state.showsVortex {
             ZStack {
-                BlackHoleView(diameter: 76, intensity: state.isTargeted ? 1 : 0.8)
-                ForEach(state.incoming) { SuckedInIcon(url: $0.url, start: $0.offset) }
+                hole(diameter: 76, intensity: state.isTargeted ? 1 : 0.8)
+                if santa.isActive {
+                    SantaView(pose: .eager, height: 64).offset(x: -100, y: 6)
+                }
+                ForEach(state.incoming) { SuckedInIcon(url: $0.url, start: $0.offset, asCookie: santa.isActive) }
             }
             .transition(.scale(scale: 0.3).combined(with: .opacity))
         } else if shelf.items.isEmpty {
-            VStack(spacing: 8) {
-                BlackHoleView(diameter: 40, intensity: 0.45)
-                Text("Drop files here")
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.45))
+            ZStack {
+                VStack(spacing: 8) {
+                    hole(diameter: 40, intensity: 0.45)
+                    Text("Drop files here")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
+                if santa.isActive {
+                    SantaView(pose: .wave, height: 64).offset(x: -95, y: 6)
+                }
             }
             .transition(.opacity)
         } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(shelf.items) { item in
-                        ItemView(item: item,
-                                 mode: state.dragMode,
-                                 onRemove: { withAnimation(.spring(response: 0.35)) { shelf.remove(item) } },
-                                 onDragChanged: { state.isDraggingOut = $0 })
-                            .transition(.scale(scale: 0.1).combined(with: .opacity))
+            ZStack(alignment: .bottomLeading) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(shelf.items) { item in
+                            ItemView(item: item,
+                                     mode: state.dragMode,
+                                     onRemove: { withAnimation(.spring(response: 0.35)) { shelf.remove(item) } },
+                                     onDragChanged: { state.isDraggingOut = $0 })
+                                .transition(.scale(scale: 0.1).combined(with: .opacity))
+                        }
                     }
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 8)
+                    .frame(minWidth: NotchState.openSize.width - 2 * Self.contentInset - santaInset)
                 }
-                .padding(.horizontal, 4)
-                .padding(.vertical, 8)
-                .frame(minWidth: NotchState.openSize.width - 2 * Self.contentInset)
+                .padding(.leading, santaInset)
+                if santa.isActive {
+                    SantaView(pose: .nibble, height: 80)
+                        .frame(height: 66, alignment: .top)
+                        .clipped()
+                        .offset(x: -14, y: 8)
+                }
             }
             .transition(.opacity)
+        }
+    }
+
+    private var santaInset: CGFloat { santa.isActive ? 48 : 0 }
+
+    @ViewBuilder
+    private func hole(diameter: CGFloat, intensity: Double) -> some View {
+        if santa.isActive {
+            MilkGlassView(diameter: diameter, intensity: intensity)
+        } else {
+            BlackHoleView(diameter: diameter, intensity: intensity)
         }
     }
 }

@@ -34,6 +34,7 @@ enum SettingsWindow {
 
 private struct SettingsView: View {
     @ObservedObject var state: NotchState
+    @ObservedObject private var santa = SantaMode.shared
     @AppStorage(UpdateChecker.enabledKey) private var checksForUpdates = false
     @State private var launchAtLogin = LoginItem.isEnabled
 
@@ -51,6 +52,9 @@ private struct SettingsView: View {
                     LoginItem.set(enabled)
                     launchAtLogin = LoginItem.isEnabled
                 }
+            if santa.isSeason {
+                Toggle("Christmas theme", isOn: $santa.isEnabled)
+            }
             Section {
                 Link("Report an issue", destination: URL(string: "https://github.com/Zapeman02/EventHorizon/issues/new")!)
                 Link("Report a vulnerability",
