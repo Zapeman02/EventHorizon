@@ -1,9 +1,16 @@
 import SwiftUI
 
+@MainActor
 enum Palette {
-    static let ember = Color(red: 1.0, green: 0.33, blue: 0.04)
-    static let flare = Color(red: 1.0, green: 0.62, blue: 0.16)
-    static let core = Color(red: 1.0, green: 0.9, blue: 0.7)
+    static var ember: Color {
+        SantaMode.shared.isActive ? Color(red: 0.9, green: 0.28, blue: 0.3) : Color(red: 1.0, green: 0.33, blue: 0.04)
+    }
+    static var flare: Color {
+        SantaMode.shared.isActive ? Color(red: 0.96, green: 0.73, blue: 0.26) : Color(red: 1.0, green: 0.62, blue: 0.16)
+    }
+    static var core: Color {
+        SantaMode.shared.isActive ? Color(red: 1.0, green: 0.96, blue: 0.91) : Color(red: 1.0, green: 0.9, blue: 0.7)
+    }
 }
 
 /// Gargantua-style black hole: lensed halo, tilted accretion disk, pitch-black event horizon.
